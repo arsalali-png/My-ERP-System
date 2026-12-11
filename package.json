@@ -1,0 +1,47 @@
+{
+  "name": "arsal-erp-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arsal ERP System - REST API (Express + MongoDB)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.x"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js",
+    "test": "jest --runInBand --forceExit",
+    "create-admin": "node scripts/createAdmin.js"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 120000,
+    "globalSetup": "<rootDir>/tests/globalSetup.js",
+    "globalTeardown": "<rootDir>/tests/globalTeardown.js",
+    "setupFiles": [
+      "<rootDir>/tests/jest.polyfills.js"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/tests/helpers.js",
+      "<rootDir>/tests/globalSetup.js",
+      "<rootDir>/tests/globalTeardown.js",
+      "<rootDir>/tests/jest.polyfills.js"
+    ]
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.7",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.11.2",
+    "nodemailer": "^10.4.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "mongodb-memory-server": "^11.3.0",
+    "supertest": "^7.1.4"
+  }
+}

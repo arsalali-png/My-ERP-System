@@ -1,0 +1,109 @@
+# ---------------------------------------------------------------------------
+# Arsal ERP - full stack for local/demo deployment.
+#
+#   docker compose up --build
+#
+# The MongoDB container is started as a SINGLE-NODE REPLICA SET (rs0). This is
+# not optional: PUT /api/v1/gate/inward/:id/accept merges stock and flips a
+# gate pass inside one MongoDB transaction, and transactions are only available
+# on a replica set. A standalone mongod would make that endpoint answer 503.
+#
+# In production use a managed MongoDB replica set (Atlas, DocumentDB with
+# replica set support, or your own mongos cluster) and change MONGODB_URI.
+# ---------------------------------------------------------------------------
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: arsal-mongo
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    environment:
+      MONGO_INITDB_DATABASE: arsal_erp
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      # `rs.status()` fails until the replica set has been initiated, so this
+      # only reports healthy once the app's transactions can actually run.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    ports:
+      # Exposed for local inspection; drop this line to keep Mongo off the host.
+      - "27017:27017"
+
+  # One-shot container that initiates the replica set. It must complete before
+  # the API starts connecting with ?replicaSet=rs0.
+  mongo-init:
+    image: mongo:7.0
+    container_name: arsal-mongo-init
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - bash
+      - -c
+      - |
+        echo "Initiating replica set rs0..."
+        mongosh --host mongo:27017 --quiet --eval '
+          try {
+            rs.status();
+            echo "Replica set already initiated.";
+          } catch (e) {
+            rs.initiate({ _id: "rs0", members: [ { _id: 0, host: "mongo:27017" } ] });
+            echo "Replica set initiated.";
+          }
+        '
+        # Block until this node is actually PRIMARY.
+        mongosh --host mongo:27017 --quiet --eval '
+          for (let i = 0; i < 60; i++) {
+            const s = rs.status();
+            if (s.myState === 1) { print("Mongo is PRIMARY - ready."); quit(0); }
+            sleep(1000);
+          }
+          print("Timed out waiting for PRIMARY."); quit(1);
+        '
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: arsal-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
+    # Values may also come from a .env file next to this compose file
+    # (see .env.example). Anything set explicitly below wins.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # Default: the bundled single-node replica set. For Atlas (or any managed
+      # cluster) put MONGODB_URI in .env, e.g.
+      #   mongodb+srv://user:pass@cluster.mongodb.net/arsal_erp?retryWrites=true&w=majority
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/arsal_erp?replicaSet=rs0}
+      # CHANGE THIS. The server refuses to start in production with the default.
+      JWT_SECRET: ${JWT_SECRET:-please-change-this-to-a-long-random-string}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-12}
+      # The front-end is served by this same container, so only same-origin.
+      # Put additional origins in .env, comma separated.
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:4000}
+      # Demo seeding stays off in production; use `npm run create-admin` inside
+      # the container to create the first Super Admin instead.
+      SEED_DEMO_USERS: "false"
+    ports:
+      - "4000:4000"
+
+volumes:
+  mongo-data:
+  mongo-config:

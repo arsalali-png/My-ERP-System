@@ -1,0 +1,27 @@
+﻿# Dependencies
+node_modules/
+
+# Environment / secrets (never commit)
+.env
+.env.local
+.env.*.local
+
+# Local dev MongoDB (mongodb-memory-server) artifacts
+.local-mongo-data/
+.local-mongo-uri
+scripts/.local-mongo-uri
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Test / coverage
+coverage/

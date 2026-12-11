@@ -1,0 +1,34 @@
+# ---------------------------------------------------------------------------
+# Arsal ERP - PRODUCTION override for a managed MongoDB (e.g. MongoDB Atlas).
+#
+# Use this when your MONGODB_URI points at a hosted replica set instead of the
+# bundled local mongo container:
+#
+#   1. Put real values in .env (see .env.example):
+#        MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/arsal_erp?retryWrites=true&w=majority
+#        JWT_SECRET=<long random string>
+#        CORS_ORIGIN=https://erp.your-domain.com
+#
+#   2. Deploy:
+#        docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# The -f override removes the local mongo + mongo-init services, so only the
+# API container runs and talks to Atlas. Multi-document transactions (gate
+# accept, requisition issue, payroll, CRM close-won) run natively on Atlas M0+
+# (all Atlas tiers are replica sets).
+# ---------------------------------------------------------------------------
+
+services:
+  mongo:
+    # Replaced by Atlas - never started with this override in the chain.
+    profiles: ["local-only"]
+
+  mongo-init:
+    profiles: ["local-only"]
+
+  app:
+    environment:
+      NODE_ENV: production
+      # MONGODB_URI / JWT_SECRET / CORS_ORIGIN come from .env (env_file) or the
+      # shell environment; nothing sensitive is baked in here.
+      SEED_DEMO_USERS: "false"
